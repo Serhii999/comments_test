@@ -80,7 +80,7 @@ const extraRoots = Array.from({ length: 26 }, (_, index) => {
     email: `user${String(number).padStart(2, "0")}@example.com`,
     homePage: number % 3 === 0 ? `https://user${number}.example.com` : "",
     createdAt: `2022-04-${day}T10:${String(index % 60).padStart(2, "0")}:00Z`,
-    text: `Корневой комментарий ${number} для проверки таблицы, сортировки и пагинации.`,
+    text: `Корневой комментарий ${number} для проверки сортировки и пагинации.`,
     replies: [],
   };
 });

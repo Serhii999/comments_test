@@ -265,7 +265,7 @@ onBeforeUnmount(() => {
   width: min(560px, 100%);
   max-height: calc(100vh - 40px);
   overflow: auto;
-  border-radius: 16px;
+  border-radius: 6px;
   background: #fff;
   box-shadow: 0 18px 50px rgba(24, 32, 48, 0.2);
 }
@@ -308,7 +308,7 @@ label,
 input,
 textarea {
   border: 1px solid #d5dcea;
-  border-radius: 8px;
+  border-radius: 4px;
   padding: 8px 10px;
   font: inherit;
   font-weight: 400;
@@ -325,7 +325,7 @@ textarea {
 .ghost,
 .primary,
 .icon-button {
-  border-radius: 8px;
+  border-radius: 4px;
   cursor: pointer;
   font: inherit;
 }
@@ -340,7 +340,7 @@ textarea {
 .primary {
   border: 0;
   padding: 8px 14px;
-  background: #3d6fd8;
+  background: #5b5bd6;
   color: #fff;
 }
 
@@ -357,7 +357,7 @@ textarea {
 
 .preview {
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: 4px;
   background: #f6f8fc;
   color: #3a4356;
   font-weight: 400;

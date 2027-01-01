@@ -2,11 +2,22 @@
 import { computed, ref } from "vue";
 import CommentCard from "./components/CommentCard.vue";
 import CommentFormModal from "./components/CommentFormModal.vue";
+import RegisterModal from "./components/RegisterModal.vue";
+import { useAuth } from "./composables/useAuth.js";
 import { mockComments } from "./data/mockComments.js";
 
 const PAGE_SIZE = 25;
+const SORT_OPTIONS = [
+  { field: "userName", label: "User Name" },
+  { field: "email", label: "E-mail" },
+  { field: "createdAt", label: "Дата" },
+];
+
 const comments = ref([...mockComments]);
 const formOpen = ref(false);
+const registerOpen = ref(false);
+const { user, logout, restoreSession } = useAuth();
+restoreSession();
 const sortField = ref("createdAt");
 const sortDirection = ref("desc");
 const page = ref(1);
@@ -40,13 +51,15 @@ function toggleSort(field) {
   page.value = 1;
 }
 
-function sortMark(field) {
-  if (sortField.value !== field) return "";
-  return sortDirection.value === "asc" ? " ↑" : " ↓";
+function sortLabel({ field, label }) {
+  if (sortField.value !== field) return `Сортировать: ${label}`;
+  const direction = sortDirection.value === "asc" ? "по возрастанию" : "по убыванию";
+  return `${label}: ${direction}`;
 }
 
 function goToPage(nextPage) {
   page.value = Math.min(pageCount.value, Math.max(1, nextPage));
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function addComment(payload) {
@@ -64,71 +77,56 @@ function addComment(payload) {
   sortDirection.value = "desc";
   page.value = 1;
 }
-
-function formatDate(value) {
-  const date = new Date(value);
-  const day = String(date.getUTCDate()).padStart(2, "0");
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const year = String(date.getUTCFullYear()).slice(-2);
-  const hours = String(date.getUTCHours()).padStart(2, "0");
-  const minutes = String(date.getUTCMinutes()).padStart(2, "0");
-  return `${day}.${month}.${year} в ${hours}:${minutes}`;
-}
 </script>
 
 <template>
   <main class="page">
     <header class="page-head">
-      <div>
-        <h1>Комментарии</h1>
-        <p>Корневые записи показаны таблицей. Ответы идут каскадом под своей записью.</p>
+      <h1>
+        Комментарии
+        <span class="count">{{ comments.length }}</span>
+      </h1>
+      <div class="head-actions">
+        <template v-if="user">
+          <span class="current-user" :title="user.email">{{ user.userName }}</span>
+          <button class="secondary-button logout-button" type="button" @click="logout">Выйти</button>
+        </template>
+        <button v-else class="secondary-button register-button" type="button" @click="registerOpen = true">
+          Регистрация
+        </button>
+        <button class="add-button" type="button" @click="formOpen = true">Добавить комментарий</button>
       </div>
-      <button class="add-button" type="button" @click="formOpen = true">Добавить комментарий</button>
     </header>
 
     <CommentFormModal :open="formOpen" @close="formOpen = false" @submit="addComment" />
+    <RegisterModal v-if="registerOpen" @close="registerOpen = false" />
+
+    <div class="sort-bar" role="group" aria-label="Сортировка комментариев">
+      <span class="sort-title">Сортировка:</span>
+      <button
+        v-for="option in SORT_OPTIONS"
+        :key="option.field"
+        class="sort-button"
+        :class="{ active: sortField === option.field }"
+        type="button"
+        :aria-pressed="sortField === option.field"
+        :aria-label="sortLabel(option)"
+        @click="toggleSort(option.field)"
+      >
+        {{ option.label }}
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <path
+            v-if="sortField !== option.field"
+            d="m5 6 3-3 3 3M5 10l3 3 3-3"
+          />
+          <path v-else-if="sortDirection === 'asc'" d="M8 13V3M4 7l4-4 4 4" />
+          <path v-else d="M8 3v10M4 9l4 4 4-4" />
+        </svg>
+      </button>
+    </div>
 
     <section class="board">
-      <table>
-        <thead>
-          <tr>
-            <th>
-              <button type="button" @click="toggleSort('userName')">
-                User Name{{ sortMark("userName") }}
-              </button>
-            </th>
-            <th>
-              <button type="button" @click="toggleSort('email')">
-                E-mail{{ sortMark("email") }}
-              </button>
-            </th>
-            <th>
-              <button type="button" @click="toggleSort('createdAt')">
-                Дата{{ sortMark("createdAt") }}
-              </button>
-            </th>
-          </tr>
-        </thead>
-        <tbody v-for="comment in pageComments" :key="comment.id">
-          <tr class="root-row">
-            <td>
-              <strong>{{ comment.userName }}</strong>
-            </td>
-            <td>{{ comment.email }}</td>
-            <td>
-              <div class="root-date">
-                <span>{{ formatDate(comment.createdAt) }}</span>
-                <button class="reply" type="button">Ответить</button>
-              </div>
-            </td>
-          </tr>
-          <tr class="thread-row">
-            <td colspan="3">
-              <CommentCard :comment="comment" hide-header />
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <CommentCard v-for="comment in pageComments" :key="comment.id" :comment="comment" />
     </section>
 
     <nav class="pager" aria-label="Страницы комментариев">
@@ -141,9 +139,9 @@ function formatDate(value) {
 
 <style>
 :root {
-  color: #1d2433;
-  background: #f3f5f9;
-  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #1f2140;
+  background: #f7f8fb;
+  font-family: "Open Sans", "Segoe UI", system-ui, sans-serif;
 }
 
 body {
@@ -151,99 +149,142 @@ body {
 }
 
 .page {
-  width: min(980px, calc(100% - 32px));
-  margin: 32px auto 48px;
+  width: min(820px, calc(100% - 32px));
+  margin: 40px auto 56px;
 }
 
 .page-head {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 16px;
-  align-items: end;
-  margin-bottom: 16px;
+  margin-bottom: 20px;
 }
 
 h1 {
-  margin: 0 0 6px;
-  font-size: 28px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  font-size: 26px;
 }
 
-.page-head p,
-.hint {
-  margin: 0;
-  color: #6b7386;
+.count {
+  color: #8a8fa3;
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+
+.current-user {
+  color: #33364d;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.secondary-button {
+  border: 1px solid #c9c9f0;
+  border-radius: 4px;
+  padding: 10px 16px;
+  background: #fff;
+  color: #4a4ac4;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+
+.secondary-button:hover {
+  background: #ececf9;
 }
 
 .add-button {
-  border: 0;
-  border-radius: 8px;
-  padding: 10px 14px;
-  background: #3d6fd8;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 10px 16px;
+  background: #5b5bd6;
   color: #fff;
   cursor: pointer;
   font: inherit;
+  font-size: 14px;
+  font-weight: 600;
   white-space: nowrap;
+  transition: background 0.15s;
+}
+
+.add-button:hover {
+  background: #4a4ac4;
+}
+
+.sort-bar,
+.board {
+  background: #fff;
+  box-shadow: 0 6px 24px rgba(40, 44, 80, 0.08);
+}
+
+.sort-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 10px 28px;
+  font-size: 13px;
+}
+
+.sort-title {
+  margin-right: 6px;
+  color: #6f7488;
+}
+
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 4px;
+  padding: 6px 10px;
+  background: transparent;
+  color: #4d5170;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  transition: background 0.15s, color 0.15s;
+}
+
+.sort-button:hover {
+  background: #f1f3f7;
+}
+
+.sort-button.active {
+  background: #ececf9;
+  color: #4a4ac4;
+}
+
+.sort-button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sort-button:not(.active) svg {
+  opacity: 0.5;
 }
 
 .board {
-  overflow-x: auto;
-  border: 1px solid #e3e8f1;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 10px 30px rgba(36, 48, 74, 0.06);
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-}
-
-th,
-td {
-  padding: 12px 16px;
-  text-align: left;
-  vertical-align: top;
-}
-
-thead {
-  background: #f7f9fc;
-}
-
-th button {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: #31415f;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.root-row td {
-  border-top: 1px solid #edf1f7;
-  color: #4d5870;
-  font-size: 14px;
-}
-
-.root-date {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  align-items: center;
-}
-
-.reply {
-  border: 0;
-  background: transparent;
-  color: #3d6fd8;
-  cursor: pointer;
-  font: inherit;
-}
-
-.thread-row td {
-  padding-top: 0;
-  padding-bottom: 8px;
+  padding: 28px;
 }
 
 .pager {
@@ -251,15 +292,24 @@ th button {
   justify-content: center;
   align-items: center;
   gap: 16px;
-  margin-top: 18px;
+  margin-top: 24px;
+  color: #4d5170;
+  font-size: 14px;
 }
 
 .pager button {
-  border: 1px solid #d5dcea;
-  border-radius: 8px;
-  padding: 8px 12px;
+  border: 1px solid #dcdfea;
+  border-radius: 4px;
+  padding: 8px 14px;
   background: #fff;
+  color: inherit;
   cursor: pointer;
+  font: inherit;
+}
+
+.pager button:hover:not(:disabled) {
+  border-color: #5b5bd6;
+  color: #5b5bd6;
 }
 
 .pager button:disabled {
@@ -267,30 +317,44 @@ th button {
   cursor: default;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 640px) {
   .page {
-    width: min(980px, calc(100% - 20px));
+    width: calc(100% - 20px);
     margin-top: 20px;
   }
 
   .page-head {
     flex-direction: column;
-    align-items: start;
+    align-items: stretch;
+    gap: 12px;
   }
 
-  th,
-  td {
-    padding: 10px 12px;
+  .head-actions > .register-button,
+  .head-actions > .add-button,
+  .current-user {
+    flex: 1 1 auto;
   }
 
-  th:nth-child(2),
-  .root-row td:nth-child(2) {
-    display: none;
+  .head-actions > .add-button {
+    flex-basis: 100%;
   }
 
-  .root-date {
-    flex-direction: column;
-    align-items: flex-start;
+  .sort-bar {
+    padding: 8px 10px;
+    gap: 4px;
+  }
+
+  .sort-title {
+    width: 100%;
+    padding-left: 8px;
+  }
+
+  .sort-button {
+    padding: 6px 8px;
+  }
+
+  .board {
+    padding: 14px 12px;
   }
 }
 </style>
